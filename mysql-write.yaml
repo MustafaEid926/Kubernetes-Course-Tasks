@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-write
+  labels: {app: mysql, role: write}
+spec:
+  clusterIP: None
+  selector: {app: mysql, role: write}
+  ports:
+    - {port: 3306, name: mysql}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mysql-write
+spec:
+  serviceName: mysql-write
+  replicas: 1
+  selector:
+    matchLabels: {app: mysql, role: write}
+  template:
+    metadata:
+      labels: {app: mysql, role: write, tier: db}
+    spec:
+      containers:
+        - name: mysql
+          image: {{ .Values.mysql.image }}
+          imagePullPolicy: Never
+          env:
+            - {name: ROLE, value: write}
+            - {name: MYSQL_ROOT_HOST, value: localhost}
+            - {name: MYSQL_INITDB_SKIP_TZINFO, value: "1"}
+            - name: MYSQL_DATABASE
+              valueFrom: {configMapKeyRef: {name: webapp-config, key: DB_NAME}}
+            - name: MYSQL_USER
+              valueFrom: {configMapKeyRef: {name: webapp-config, key: DB_USER}}
+            - name: MYSQL_PASSWORD
+              valueFrom: {secretKeyRef: {name: webapp-secret, key: DB_PASSWORD}}
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom: {secretKeyRef: {name: webapp-secret, key: MYSQL_ROOT_PASSWORD}}
+            - name: REPL_PASSWORD
+              valueFrom: {secretKeyRef: {name: webapp-secret, key: REPL_PASSWORD}}
+          ports:
+            - {containerPort: 3306, name: mysql}
+          readinessProbe:
+            exec:
+              command: ["bash", "-c", "mysqladmin -h127.0.0.1 --protocol=tcp -uroot -p$MYSQL_ROOT_PASSWORD ping"]
+            initialDelaySeconds: 20
+            periodSeconds: 5
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/mysql}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.mysql.storage }}
