@@ -1,6 +1,0 @@
-apiVersion: v2
-name: webapp-stack
-description: FastAPI app with MySQL write primary and two read replicas (Task 3)
-type: application
-version: 0.1.0
-appVersion: "task3"
